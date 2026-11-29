@@ -327,18 +327,18 @@ GROUP BY r.aid HAVING COUNT(DISTINCT r.bid) =
 \topic{06}{CTE VÀ CẤP AGGREGATE}
 CTE đặt tên cho kết quả trong một câu lệnh. Nối nhiều CTE bằng dấu phẩy.
 \pattern{Dòng cao hơn trung bình nhóm}
-Student(dept,mark), mark là số hoặc NULL. dept NULL thuộc cùng nhóm. Dùng \sql{<=>} để ghép nhóm này.
+R(g,x), x là số hoặc NULL. Dùng \sql{s.g <=> r.g} để tính cả nhóm có g là NULL.
 \begin{lstlisting}
-WITH DeptAvg AS (
- SELECT dept, AVG(mark) AS mean_mark
- FROM Student GROUP BY dept
-) SELECT s.* FROM Student s
-JOIN DeptAvg d ON s.dept <=> d.dept
-WHERE s.mark > d.mean_mark;
--- Window equivalent (keeps detail rows):
-WITH T AS (
- SELECT s.*, AVG(mark) OVER (PARTITION BY dept) AS m
- FROM Student s) SELECT * FROM T WHERE mark > m;
+-- Correlated subquery
+SELECT * FROM R r WHERE r.x > (SELECT AVG(s.x)
+ FROM R s WHERE s.g = r.g);
+-- Group first, then join
+WITH G AS (SELECT g, AVG(x) AS m FROM R GROUP BY g)
+SELECT r.* FROM R r JOIN G ON r.g <=> G.g
+WHERE r.x > G.m;
+-- Window keeps detail rows
+WITH T AS (SELECT R.*, AVG(x) OVER (PARTITION BY g)
+ AS m FROM R) SELECT * FROM T WHERE x > m;
 \end{lstlisting}
 \key{Trung bình chung từ các nhóm}
 $\bar{x}=\frac{\sum_i n_i\bar{x}_i}{\sum_i n_i}$, $n_i$ đếm giá trị khác NULL của nhóm có mean $\bar{x}_i$. Bỏ nhóm có $n_i=0$. Mọi $n_i=0$ cho NULL. AVG các mean cho trọng số nhóm bằng nhau.

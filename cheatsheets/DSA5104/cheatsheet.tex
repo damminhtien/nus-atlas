@@ -327,18 +327,18 @@ GROUP BY r.aid HAVING COUNT(DISTINCT r.bid) =
 \topic{06}{CTE / AGGREGATE LEVELS}
 CTE: named query result scoped to one statement. Chain multiple CTEs with commas.
 \pattern{Rows above their group's mean}
-Student(dept,mark); mark numeric/NULL. NULL departments form one group; \sql{<=>} matches that group.
+R(g,x), with numeric or NULL x. Use \sql{s.g <=> r.g} to include the NULL group.
 \begin{lstlisting}
-WITH DeptAvg AS (
- SELECT dept, AVG(mark) AS mean_mark
- FROM Student GROUP BY dept
-) SELECT s.* FROM Student s
-JOIN DeptAvg d ON s.dept <=> d.dept
-WHERE s.mark > d.mean_mark;
--- Window equivalent (keeps detail rows):
-WITH T AS (
- SELECT s.*, AVG(mark) OVER (PARTITION BY dept) AS m
- FROM Student s) SELECT * FROM T WHERE mark > m;
+-- Correlated subquery
+SELECT * FROM R r WHERE r.x > (SELECT AVG(s.x)
+ FROM R s WHERE s.g = r.g);
+-- Group first, then join
+WITH G AS (SELECT g, AVG(x) AS m FROM R GROUP BY g)
+SELECT r.* FROM R r JOIN G ON r.g <=> G.g
+WHERE r.x > G.m;
+-- Window keeps detail rows
+WITH T AS (SELECT R.*, AVG(x) OVER (PARTITION BY g)
+ AS m FROM R) SELECT * FROM T WHERE x > m;
 \end{lstlisting}
 \key{Global average from subgroup averages}
 $\bar{x}=\frac{\sum_i n_i\bar{x}_i}{\sum_i n_i}$, where $n_i$ counts non-NULL inputs to subgroup mean $\bar{x}_i$. Drop zero-count groups; if all counts are 0, the mean is undefined/NULL. AVG(group means) weights groups equally.
