@@ -14,7 +14,7 @@ beside it.
 
 | Page | Column 1 | Column 2 | Column 3 | Column 4 |
 | --- | --- | --- | --- | --- |
-| 1: Part I | SQL logic, NULL/anti-joins, joins, types, scalar subqueries | Division, CTEs, aggregation, ranking | Aggregate ranking, windows, stored programs, relational algebra, SQL keyword table | Constraints, PHP/Python, MongoDB indexes |
+| 1: Part I | SQL logic, NULL, joins, types/strings/dates, SQL keyword table | Subqueries, anti-joins, division, CTEs, aggregation, ranking | Rank comparison, aggregate ranking, windows, stored programs, relational algebra | Constraints, PHP/Python, MongoDB indexes |
 | 2: Part II | FDs, keys, BCNF, decomposition tests, XML/DTD | DTD attribute types, XML processing, XSD, XPath, XQuery | XQuery examples, MongoDB schemas, CRUD, aggregation, matching | Array matching and projection, document design, scaling, Spark |
 
 MongoDB index commands and explain statistics are together in column 4 of

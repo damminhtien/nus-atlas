@@ -163,10 +163,7 @@ R/S là relation đầu vào. Thay expressions, conditions và keys theo đề. 
 \key{Thứ tự xử lý}
 \sql{FROM/JOIN/ON -> WHERE -> GROUP BY -> HAVING}
 \sql{-> WINDOW -> SELECT -> DISTINCT -> ORDER BY -> LIMIT}.
-Lọc kết quả window bằng query ngoài hoặc CTE. MySQL cho dùng SELECT alias trong ORDER BY/HAVING. WHERE chưa thấy alias. Cột SELECT phải thuộc GROUP BY, là aggregate hoặc phụ thuộc hàm vào khóa nhóm.
-\trap{LIMIT chạy sau khi lọc và sắp xếp. Thứ tự trong window xem mục 08--09.}
-\key{Thao tác với chuỗi}
-\sql{LIKE} \texttt{'\%abc\_'}: \% khớp chuỗi dài tùy ý, \_ khớp một ký tự. Phân biệt hoa thường theo collation. \sql{CONCAT(a,b)} nối chuỗi. \sql{||} thường là OR. \sql{SUBSTRING(s,1,3)} đếm từ 1, vị trí 0 cho chuỗi rỗng. \sql{CHAR_LENGTH} đếm ký tự, \sql{LENGTH} đếm byte.
+MySQL cho dùng SELECT alias trong ORDER BY/HAVING. WHERE chạy trước SELECT. Biểu thức SELECT phải thuộc GROUP BY, là aggregate hoặc phụ thuộc hàm vào khóa nhóm. Xem window query ở mục 08/09.
 % Source: user-supplied set-operator table; MySQL 8.4 set operations (W16).
 \key{Set operators và dòng trùng}
 Kết quả SQL là bag. Hai vế cần cùng số cột và kiểu tương thích. Bỏ ALL để loại dòng trùng. Với ALL, dòng có $m$ bản ở A và $n$ bản ở B thì UNION cho $m+n$ bản, INTERSECT cho $\min(m,n)$, EXCEPT cho $\max(m-n,0)$.
@@ -212,18 +209,17 @@ $\neg U$ & $U$ & &
 \sql{CHECK} & Chấp nhận & Báo lỗi & \textbf{Chấp nhận}
 \end{tabular}\endgroup\par
 \key{Đếm và gom nhóm}
-\sql{COUNT(*)} đếm dòng. \sql{COUNT(x)} đếm x khác NULL. \sql{COUNT(DISTINCT x)} đếm x khác NULL và loại trùng. SUM/AVG/MIN/MAX bỏ NULL. Đầu vào rỗng cho COUNT=0, các hàm kia trả NULL. Rỗng thì GROUP BY cho 0 nhóm, còn aggregate toàn cục cho 1 dòng. GROUP BY/DISTINCT gom các NULL.
-\pattern{Anti-join với NULL}
-\sql{x NOT IN (SELECT y FROM S)} so x với từng y theo three-valued logic. \sql{NOT EXISTS (SELECT 1 FROM S WHERE S.y=R.x)} kiểm tra không có dòng khớp theo dấu bằng.
-\ex{x=5, NOT IN với [1,NULL] cho U, với [1,2] cho TRUE. Nếu R.x=NULL và S=[1], NOT IN cho U còn correlated NOT EXISTS cho TRUE.}
-\cond{Dùng NOT EXISTS khi cần tìm dòng không có bản ghi khớp. Nếu outer key có thể là NULL, xét cách xử lý NULL trước khi đổi NOT IN. Hai cách cho cùng kết quả khi cả hai key khác NULL.}
-\ex{x = [10,NULL,20] cho COUNT(*)=3, COUNT(x)=2, SUM=30, AVG=15. LEFT JOIN không khớp vẫn sinh một dòng ghép NULL: COUNT(*)=1, COUNT(S.id)=0. Đếm key NOT NULL bên phải để lấy số khớp.}
+\sql{COUNT(*)} đếm dòng. \sql{COUNT(x)} đếm x khác NULL. \sql{COUNT(DISTINCT x)} bỏ NULL và giá trị trùng. SUM/AVG/MIN/MAX bỏ NULL. Nếu không có giá trị khác NULL, các hàm này trả NULL. Đầu vào rỗng cho 0 nhóm nếu có GROUP BY, hoặc 1 dòng (COUNT=0) nếu không có GROUP BY. GROUP BY và DISTINCT gom các NULL.
+\ex{x=[10,NULL,20] cho COUNT(*)=3, COUNT(x)=2, SUM=30, AVG=15.}
+Xem mục 05 về NULL trong predicate với subquery.
 \end{topicblock}
 
 \begin{topicblock}
 \topic{03}{JOIN VÀ HIỆN TƯỢNG NHÂN DÒNG}
 INNER lấy cặp khớp. LEFT giữ hết dòng trái và điền NULL nếu thiếu dòng phải. RIGHT đối xứng. CROSS ghép mọi cặp. MySQL mô phỏng FULL OUTER JOIN bằng LEFT JOIN cộng các dòng phải không khớp qua UNION ALL. ON xét khớp trước khi thêm dòng NULL. WHERE lọc cột phải có thể loại dòng không khớp.
 \ex{Key của R là [1,2], của S là [2,3]. INNER cho [2], LEFT cho [(1,NULL),(2,2)], FULL thêm (NULL,3). Một key lặp hai lần ở mỗi vế cho 4 cặp.}
+\key{Giữ parent có số khớp bằng 0}
+Đếm key S.id bên phải có khai báo NOT NULL. Một dòng LEFT JOIN không khớp cho COUNT(*)=1 và COUNT(S.id)=0.
 \trap{Join hai bảng 1:N độc lập có m và n dòng con sẽ sinh m*n dòng mỗi parent, làm COUNT/SUM tăng sai. Aggregate riêng mỗi bảng theo cấp cần tính trước khi join.}
 \pattern{Aggregate riêng từng bảng 1:N}
 Schema gồm Community(area PK), School(area,score), Crime(area). score là số hoặc NULL. Mỗi community có một dòng.
@@ -244,8 +240,10 @@ LEFT JOIN CrimeAgg k ON k.area=c.area;
 \end{topicblock}
 
 \begin{topicblock}
-\topic{04}{KIỂU DỮ LIỆU, NGÀY GIỜ VÀ CAST}
+\topic{04}{KIỂU DỮ LIỆU, CHUỖI VÀ NGÀY GIỜ}
 \sql{INT/BIGINT} lưu số nguyên. \sql{DECIMAL(p,s)} lưu thập phân chính xác, FLOAT/DOUBLE lưu gần đúng. CHAR dài cố định, VARCHAR dài biến đổi. TEXT/BLOB lưu văn bản/nhị phân. DATE lưu ngày, TIME lưu giờ hoặc khoảng thời gian, DATETIME lưu ngày giờ. TIMESTAMP đổi theo múi giờ phiên. JSON lưu dữ liệu có cấu trúc. Boolean thường dùng TINYINT(1).
+\key{Thao tác với chuỗi}
+\sql{LIKE} \texttt{'\%abc\_'}: \% khớp chuỗi dài tùy ý, \_ khớp một ký tự. Phân biệt hoa thường theo collation. \sql{CONCAT(a,b)} nối chuỗi. \sql{||} thường là OR. \sql{SUBSTRING(s,1,3)} đếm từ 1, vị trí 0 cho chuỗi rỗng. \sql{CHAR_LENGTH} đếm ký tự, \sql{LENGTH} đếm byte.
 \pattern{Mẫu biểu thức và predicate}
 \begin{lstlisting}
 -- score: valid nonnegative integer text
@@ -272,34 +270,45 @@ STR_TO_DATE(LEFT(selling_date,24),
 \trap{So chuỗi: \sql{'100' < '20'}. So số: $20<100$. Lọc DATETIME từ đầu tháng đến trước tháng kế. BETWEEN theo ngày dễ bỏ giờ của ngày cuối.}
 \end{topicblock}
 
-\begin{topicblock}
-\topic{05}{SUBQUERY VÀ DIVISION}
-Scalar subquery có một cột. 0 dòng cho NULL, nhiều dòng báo lỗi. Correlated subquery đọc dòng ngoài. IN kiểm tra thuộc tập (\sql{= ANY}).
-% Source: user-supplied predicate table and empty quantifiers; MySQL subqueries (W18).
-\end{topicblock}
+% User-supplied keywords, plus category counts and ranking grouped totals.
+\par\begin{tabular}{@{}ll@{}}
+\textbf{Exam keywords} & \textbf{SQL pattern}\\
+At least one & \sql{EXISTS}\\
+None / Never & \sql{NOT EXISTS}\\
+Every / All & Double \sql{NOT EXISTS}\\
+Exactly K matches & \sql{HAVING COUNT(...) = K}\\
+Second distinct highest & \sql{DENSE_RANK() = 2}\\
+Highest including ties & \sql{RANK() = 1}\\
+At most K rows per group & \sql{ROW_NUMBER() <= K}\\
+Above own group average & CTE / correlated subquery\\
+Include zero-count groups & \sql{LEFT JOIN + COUNT(r.id)}\\
+Inconsistent known values & \sql{COUNT(DISTINCT x) > 1}\\
+Compare consecutive rows & \sql{LAG()} / \sql{LEAD()}\\
+Count by derived category & \sql{CASE}, then \sql{GROUP BY}\\
+Best aggregate per group & Aggregate, rank, filter
+\end{tabular}\par
 
 \nextcol{.242}
 \begin{topicblock}
-\key{Subquery (mục 05 tiếp)}
-\pattern{Predicate viết tắt}
-S=kết quả subquery. ANY/ALL dùng một cột y so được với x. EXISTS tính cả dòng toàn NULL.
-\par\begin{tabular}{@{}lll@{}}
-\textbf{Predicate} & \textbf{TRUE khi} & \textbf{S rỗng}\\
-\sql{EXISTS(S)} & S có dòng & FALSE\\
-\sql{NOT EXISTS(S)} & S không có dòng & TRUE\\
-\sql{x > ANY(S)} & có $y<x$ & FALSE\\
-\sql{x > ALL(S)} & mọi $y<x$ & TRUE
-\end{tabular}\par
+\topic{05}{SUBQUERY VÀ DIVISION}
+Scalar subquery trả một cột. 0 dòng cho NULL, nhiều dòng báo lỗi. Correlated subquery đọc dòng ngoài.
+% Source: user-supplied predicate table and empty quantifiers; MySQL subqueries (W18).
+\key{Predicate với subquery}
+S là kết quả subquery. EXISTS tính cả dòng toàn NULL. ANY/ALL so x với từng y trong một cột. ANY nối các phép so sánh bằng OR, ALL bằng AND (mục 02). IN tương đương \sql{= ANY}.
+\par\begingroup\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}llccc@{}}
+\textbf{Predicate} & \textbf{TRUE khi} & \textbf{Rỗng} & \sql{3,NULL} & \sql{8,NULL}\\
+\sql{EXISTS(S)} & S có dòng & F & T & T\\
+\sql{NOT EXISTS(S)} & S không có dòng & T & F & F\\
+\sql{5 > ANY(S)} & có $y<5$ & F & T & U\\
+\sql{5 > ALL(S)} & mọi $y<5$ & T & U & F
+\end{tabular}\endgroup\par
+\cond{T/F/U = TRUE/FALSE/UNKNOWN. ANY cho T nếu có T. ALL cho F nếu có F.}
 \key{Vacuous truth} Nếu $S=\varnothing$: $(\exists y\in S:P(y))=\mathrm{FALSE}$; $(\forall y\in S:P(y))=\mathrm{TRUE}$.
-\key{ANY/ALL gặp NULL (U = UNKNOWN)}
-ANY nối so sánh bằng OR, ALL bằng AND. Xét \sql{5 > ANY/ALL (SELECT y FROM T)}:
-\par\begin{tabular}{@{}lll@{}}
-\textbf{Giá trị y} & \textbf{ANY} & \textbf{ALL}\\
-3,NULL & TRUE & U\\
-8,NULL & U & FALSE
-\end{tabular}\par
-ANY cho TRUE nếu có TRUE dù gặp U. ALL cho FALSE nếu có FALSE dù gặp U.
-\trap{\sql{x > ALL (SELECT y FROM T)} có thể khác \sql{x > (SELECT MAX(y) FROM T)}. Với [3,NULL], 5>ALL cho U còn 5>MAX cho TRUE. Nếu rỗng, ALL cho TRUE còn MAX là NULL.}
+\trap{Đổi \sql{> ALL} thành \sql{> MAX} có thể đổi kết quả. 5>MAX cho T với [3,NULL] và U với tập rỗng.}
+\pattern{None / Never: anti-join}
+\sql{NOT EXISTS (SELECT 1 FROM S WHERE S.y=R.x)} kiểm tra không có dòng khớp. \sql{x NOT IN (SELECT y FROM S)} tương đương \sql{x <> ALL (SELECT y FROM S)}. Hai cách cho cùng kết quả khi cả hai key khác NULL.
+\ex{x=5: NOT IN với [1,NULL] cho U, với [1,2] cho T. Nếu R.x=NULL và S.y=[1], NOT IN cho U, correlated NOT EXISTS cho T. WHERE loại dòng có U (mục 02).}
 % Source: user-supplied NOT EXISTS recognition and universal negation; W17/W18.
 \ruleline{Với Boolean $P(y)$ là dòng A hiện tại có liên kết tới y,
 $(\forall y:P(y))\iff\neg(\exists y:\neg P(y))$.}
@@ -380,7 +389,7 @@ SELECT location,
  MAX(CASE WHEN P THEN amount END) AS max_p
 FROM Crime GROUP BY location;
 \end{lstlisting}
-\trap{Bỏ ELSE 0 trong AVG/MIN/MAX nếu cần bỏ qua dòng không khớp. COUNT(CASE ... ELSE 0 END) đếm cả dòng không khớp. SUM có thể trả NULL nếu không có giá trị khác NULL. Dùng COALESCE nếu cần 0.}
+\trap{Bỏ ELSE 0 trong AVG/MIN/MAX để bỏ qua dòng không khớp. COUNT(CASE ... ELSE 0 END) đếm cả dòng không khớp. Dùng COALESCE với SUM nếu cần 0 khi đầu vào rỗng hoặc toàn NULL (mục 02).}
 \ex{Hai dòng (P,amount)=(true,100),(false,50): AVG(CASE WHEN P THEN amount END)=100. Thêm ELSE 0 cho (100+0)/2=50. COUNT có điều kiện cho 1 khi bỏ ELSE, cho 2 khi thêm ELSE 0.}
 \key{Tìm giá trị mâu thuẫn}
 \begin{lstlisting}
@@ -388,13 +397,14 @@ SELECT VIN FROM Cars GROUP BY VIN
 HAVING COUNT(DISTINCT make)>1
  OR COUNT(DISTINCT model)>1;
 \end{lstlisting}
-Với make, Ford/Toyota là mâu thuẫn. Ford/NULL, NULL/NULL và Ford/Ford thì không. NULL chưa xác định nên không phải giá trị đã biết thứ hai.
+Với make, Ford/Toyota có 2 giá trị đã biết khác nhau (mâu thuẫn). Ford/NULL và Ford/Ford có 1, NULL/NULL có 0 (mục 02).
 \key{Grouping sets}
 CUBE trên d chiều có $2^d$ grouping sets. ROLLUP(a,b,c) cho (a,b,c),(a,b),(a),(). MySQL có \sql{GROUP BY a,b WITH ROLLUP}, không có CUBE trực tiếp. \sql{GROUPING(a)=1} nhận diện NULL do subtotal sinh ra, phân biệt với NULL trong dữ liệu.
 \end{topicblock}
 
 \begin{topicblock}
 \topic{08}{RANKING / TOP K}
+Window giữ từng dòng. PARTITION BY chia nhóm, ORDER BY trong window xác định thứ tự và peers. Lọc rank đã tính bằng query ngoài hoặc CTE. ORDER BY cuối xếp các dòng trả về.
 \pattern{Rank rồi lọc} Employee(id PK,dept,score). score là số hoặc NULL, K nguyên dương.
 \begin{lstlisting}
 WITH Ranked AS (
@@ -405,17 +415,19 @@ WITH Ranked AS (
 ORDER BY dept, score DESC, id;
 \end{lstlisting}
 \sql{r=1} lấy mọi dòng cao nhất, \sql{r=2} lấy mức điểm cao thứ hai, \sql{r<=K} lấy K mức điểm cao nhất. ROW\_NUMBER<=K lấy tối đa K dòng mỗi nhóm. Thêm id duy nhất làm tie-breaker để thứ tự trong window ổn định.
-\par{\centering\begin{tabular}{@{}lrrr@{}}
-score DESC & ROW\_NUMBER & RANK & DENSE\_RANK\\
-90 & 1 & 1 & 1\\90 & 2 & 1 & 1\\80 & 3 & 3 & 2\\70 & 4 & 4 & 3
-\end{tabular}\par}
-\trap{Giữ đồng hạng bằng cách bỏ id duy nhất khỏi thứ tự rank. Window ORDER BY dùng để tính, ORDER BY cuối xếp kết quả. RANK nhảy hạng sau đồng hạng.}
 \end{topicblock}
 
 
 \nextcol{.232}
 \begin{topicblock}
-\pattern{Aggregate, rank, lọc (08 tiếp)}
+\key{So sánh cách xếp hạng (08 tiếp)}
+\par{\centering\begin{tabular}{@{}lrrr@{}}
+score DESC & ROW\_NUMBER & RANK & DENSE\_RANK\\
+90 & 1 & 1 & 1\\90 & 2 & 1 & 1\\80 & 3 & 3 & 2\\70 & 4 & 4 & 3
+\end{tabular}\par}
+\trap{Rank chỉ theo score để giữ đồng hạng. Dùng id trong ORDER BY cuối để kết quả ổn định. RANK nhảy hạng sau đồng hạng.}
+
+\pattern{Aggregate, rank, lọc}
 Sales(state,make) có một dòng cho mỗi giao dịch.
 \begin{lstlisting}
 WITH G AS (
@@ -442,7 +454,6 @@ $N$ là số dòng của partition. PERCENT\_RANK là $(\mathrm{rank}-1)/(N-1)$ 
 
 \begin{topicblock}
 \topic{09}{WINDOW FRAMES}
-Window giữ từng dòng. PARTITION BY chia nhóm, ORDER BY trong window xác định thứ tự và peers.
 \pattern{Mẫu window expression}
 k là partition key, day là sort key, id là tie-breaker duy nhất, x là đại lượng số.
 \begin{lstlisting}
@@ -535,28 +546,10 @@ R/S là relation, $P,\theta$ là predicate lọc/join, A là danh sách attribut
 Set semantics giữ các tuple phân biệt. $\sigma_P(R)$ lọc dòng, $\pi_A(R)$ lấy attribute và bỏ trùng, $\rho$ đổi tên, $\leftarrow$ gán. $R\bowtie_\theta S=\sigma_\theta(R\times S)$. Natural join so mọi attribute cùng tên. $\cup,\cap,-$ cần cùng số cột và domain tương thích.
 $|R\times S|=|R||S|$; $|\sigma_P(R)|\leq|R|$; $|\pi_A(R)|\leq|R|$; $|R\bowtie S|\leq|R||S|$.
 \key{Division}
-$R(X,Y)\div S(Y)$ lấy các X ghép được với mọi Y trong S.
+$R(X,Y)\div S(Y)$ lấy các X ghép được với mọi Y trong S (mẫu SQL ở mục 05).
 $\pi_X(R)-\pi_X((\pi_X(R)\times S)-R)$.
 \ex{R={(a,1),(a,2),(b,1)}, S={1,2} cho {a}. S rỗng cho $\pi_X(R)$. SQL double-NOT-EXISTS trên A có thể lấy thêm dòng A ngoài $\pi_X(R)$.}
 \end{topicblock}
-
-% User-supplied keywords, plus category counts and ranking grouped totals.
-\par\begin{tabular}{@{}ll@{}}
-\textbf{Exam keywords} & \textbf{SQL pattern}\\
-At least one & \sql{EXISTS}\\
-None / Never & \sql{NOT EXISTS}\\
-Every / All & Double \sql{NOT EXISTS}\\
-Exactly K matches & \sql{HAVING COUNT(...) = K}\\
-Second distinct highest & \sql{DENSE_RANK() = 2}\\
-Highest including ties & \sql{RANK() = 1}\\
-At most K rows per group & \sql{ROW_NUMBER() <= K}\\
-Above own group average & CTE / correlated subquery\\
-Include zero-count groups & \sql{LEFT JOIN + COUNT(r.id)}\\
-Inconsistent known values & \sql{COUNT(DISTINCT x) > 1}\\
-Compare consecutive rows & \sql{LAG()} / \sql{LEAD()}\\
-Count by derived category & \sql{CASE}, then \sql{GROUP BY}\\
-Best aggregate per group & Aggregate, rank, filter
-\end{tabular}\par
 
 \nextcol{.268}
 \begin{topicblock}
@@ -575,7 +568,7 @@ GRANT SELECT,UPDATE ON db.Child TO 'u'@'localhost';
 GRANT SELECT ON db.Child TO 'v'@'localhost'
  WITH GRANT OPTION;
 \end{lstlisting}
-PK là unique và NOT NULL, có thể gồm nhiều cột. MySQL UNIQUE cho phép nhiều NULL. CHECK trong mẫu trên cho score=NULL (mục 02).
+PK là unique và NOT NULL, có thể gồm nhiều cột. MySQL UNIQUE cho phép nhiều NULL. Xem mục 02 về CHECK với NULL.
 % Source: user-supplied referential-action table; MySQL/InnoDB rules (W19).
 \key{Foreign key actions trong MySQL/InnoDB}
 Xét DELETE parent hoặc UPDATE key được tham chiếu. FK là foreign key của child.
@@ -589,16 +582,14 @@ Xét DELETE parent hoặc UPDATE key được tham chiếu. FK là foreign key c
 \end{tabular}\endgroup\par
 \cond{SET NULL cần mọi cột FK nullable. InnoDB kiểm tra RESTRICT/NO ACTION ngay. Mặc định là NO ACTION.}
 FK có thể tự tham chiếu. Khi đó InnoDB xử lý \sql{ON UPDATE CASCADE} hoặc \sql{ON UPDATE SET NULL} như RESTRICT.
-\begin{lstlisting}
-INSERT INTO Child(id,score) VALUES(1,75),(2,90);
-START TRANSACTION; UPDATE Child SET score=80 WHERE id=1;
-COMMIT; -- choose ROLLBACK instead to abort
-DELETE FROM Child WHERE id=2;
-ALTER TABLE Child ADD COLUMN note VARCHAR(50);
-\end{lstlisting}
-\trap{UPDATE/DELETE thiếu WHERE tác động mọi dòng. Autocommit thường bật. Dùng InnoDB nếu cần ghi theo transaction. Xem tác động của trigger ở mục 10.}
 \key{Cấp quyền}
-Role gom quyền. GRANT cấp, REVOKE thu hồi. WITH GRANT OPTION cho phép cấp lại quyền.
+Role gom quyền. WITH GRANT OPTION cho phép cấp lại quyền. Dùng SET ROLE hoặc đặt default role để kích hoạt role đã cấp.
+\begin{lstlisting}
+CREATE ROLE analyst;
+GRANT SELECT ON db.Employee TO analyst;
+GRANT analyst TO 'u'@'localhost';
+REVOKE SELECT ON db.Employee FROM analyst;
+\end{lstlisting}
 % Source: user-supplied ordinary/materialized view comparison; W20.
 \key{So sánh hai loại view}
 \par\begingroup\setlength{\tabcolsep}{1.4pt}
@@ -622,6 +613,14 @@ Isolation & Xử lý đồng thời theo isolation level\\
 Durability & Giữ dữ liệu đã commit theo bảo đảm DBMS
 \end{tabular}\endgroup\par
 \sql{COMMIT} xác nhận transaction hiện tại. \sql{ROLLBACK} hoàn tác phần chưa commit. MySQL DDL thường gây implicit commit.
+\begin{lstlisting}
+INSERT INTO Child(id,score) VALUES(1,75),(2,90);
+START TRANSACTION; UPDATE Child SET score=80 WHERE id=1;
+COMMIT; -- choose ROLLBACK instead to abort
+DELETE FROM Child WHERE id=2;
+ALTER TABLE Child ADD COLUMN note VARCHAR(50);
+\end{lstlisting}
+\trap{UPDATE/DELETE thiếu WHERE tác động mọi dòng. Autocommit thường bật. Dùng InnoDB để ghi theo transaction (trigger ở mục 10).}
 \key{DBMS, lưu trữ và index}
 Schema là cấu trúc, instance là các dòng hiện có, domain là tập giá trị atomic hợp lệ. Ba cấp: physical, logical, view. Physical data independence cho đổi cách lưu mà giữ logical schema và ứng dụng. DBMS quản lý toàn vẹn, đồng thời, phục hồi và quyền truy cập.
 Query processor phân tích, tối ưu, thực thi. Storage manager quản lý file, buffer và transaction. Catalog lưu metadata và thống kê. B+ tree index hỗ trợ equality/range/order, hash index hỗ trợ equality. Index tăng tốc đọc, tốn chỗ và chi phí ghi.
@@ -629,12 +628,8 @@ Query processor phân tích, tối ưu, thực thi. Storage manager quản lý f
 -- Employee has dept/email; db is the database name.
 CREATE INDEX idx_dept ON Employee(dept);
 CREATE UNIQUE INDEX idx_email ON Employee(email);
-CREATE ROLE analyst;
-GRANT SELECT ON db.Employee TO analyst;
-GRANT analyst TO 'u'@'localhost';
-REVOKE SELECT ON db.Employee FROM analyst;
 \end{lstlisting}
-\trap{Index thường cho phép trùng. UNIQUE index bắt buộc duy nhất. Kích hoạt role đã cấp bằng SET ROLE hoặc đặt default role.}
+\trap{Index thường cho phép trùng. UNIQUE index bắt buộc duy nhất.}
 \key{Ánh xạ ER sang relation}
 Entity có attribute và key. Relationship có cardinality (1:1,1:N,M:N) và participation (total/partial). Đặt FK ở phía N của 1:N, dùng bảng nối chứa hai FK cho M:N. Key của weak entity gồm owner key và partial key. Tách composite attribute, dùng relation con cho multivalued attribute.
 \end{topicblock}
@@ -660,8 +655,8 @@ foreach ($rows as $r) {
 }
 $st->close();
 \end{lstlisting}
-\trap{mysqli\_query trả mysqli\_result cho SELECT/SHOW/DESCRIBE/EXPLAIN, true cho lệnh khác chạy thành công. Khi lỗi, trả false hoặc ném mysqli\_sql\_exception nếu bật strict reporting. Chỉ gọi fetch\_all trên result object.}
-Kết nối $\to$ prepare/bind $\to$ chạy $\to$ fetch $\to$ render $\to$ đóng. Commit lệnh ghi. SELECT thành công có result object kể cả 0 dòng.
+\trap{mysqli\_query trả mysqli\_result cho SELECT/SHOW/DESCRIBE/EXPLAIN thành công, kể cả 0 dòng. Lệnh khác thành công trả true. Khi lỗi, trả false hoặc ném mysqli\_sql\_exception nếu bật strict reporting. Chỉ fetch từ result object.}
+Kết nối $\to$ prepare/bind $\to$ chạy $\to$ fetch $\to$ render $\to$ đóng. Commit lệnh ghi theo transaction (mục 12).
 \key{Python DB-API / PyMySQL}
 Connection giữ session và transaction. Cursor chạy lệnh và lấy kết quả. db\_config là mapping cấu hình kết nối, sid là ID dạng số nguyên. Bind giá trị, tránh ghép vào chuỗi SQL.
 \begin{lstlisting}[style=Plaincode,language=Python]
@@ -709,7 +704,7 @@ db.tours.dropIndex("usertype_1_tripduration_-1");
 \sql{totalKeysExamined} & số mục index đã xét\\
 \sql{totalDocsExamined} & số document đã xét
 \end{tabular}\par
-Single-field, compound, unique, multikey (array), text. Prefix là \sql{usertype} hoặc cả cặp. Riêng \sql{tripduration} thiếu prefix. Index tốn chỗ/công ghi. \sql{_id} mặc định unique. Sparse unique xét \sql{tripCode} có mặt khi tạo/ghi. Hint trước drop. Text search dùng \sql{note}.
+Single-field, compound, unique, multikey (array), text. Prefix là \sql{usertype} hoặc cả cặp. Riêng \sql{tripduration} thiếu prefix. \sql{_id} mặc định unique. Sparse unique xét \sql{tripCode} có mặt khi tạo/ghi. Hint trước drop. Text search dùng \sql{note}.
 \end{topicblock}
 \end{sheetcolumns}
 
