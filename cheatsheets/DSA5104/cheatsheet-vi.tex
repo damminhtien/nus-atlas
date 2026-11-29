@@ -499,30 +499,34 @@ WITH D AS (
 SELECT * FROM D WHERE distance<=@radius_km
 ORDER BY distance,id;
 \end{lstlisting}
-\pattern{Trigger: validate $\to$ tính giá trị dẫn xuất $\to$ audit}
-Score(id PK,score INT NULL,category), Audit(id,old\_v,new\_v). score nhận 1--99 hoặc NULL. category là giá trị dẫn xuất từ score, ví dụ safety icon.
+\pattern{Trigger Validate $\to$ Derive $\to$ Audit}
+R(id PK,score INT NULL,category) và Audit(id,old\_v,new\_v). Điểm audit có thể là NULL.
 \begin{lstlisting}
+DROP TRIGGER IF EXISTS tr;
 DELIMITER //
-CREATE TRIGGER tr BEFORE UPDATE ON Score
+CREATE TRIGGER tr BEFORE UPDATE ON R
 FOR EACH ROW BEGIN
- IF NEW.score IS NOT NULL AND
-    NEW.score NOT BETWEEN 1 AND 99 THEN
+ -- 1. Validate
+ IF NEW.score IS NOT NULL
+    AND NEW.score NOT BETWEEN 1 AND 99 THEN
   SIGNAL SQLSTATE '45000'
-  SET MESSAGE_TEXT='Invalid score';
+  SET MESSAGE_TEXT = 'Invalid score';
  END IF;
+ -- 2. Derive
  SET NEW.category = CASE
   WHEN NEW.score IS NULL THEN NULL
-  WHEN NEW.score<50 THEN 'Low'
+  WHEN NEW.score < 50 THEN 'Low'
   ELSE 'High' END;
+ -- 3. Audit
  IF NOT (OLD.score <=> NEW.score) THEN
-  INSERT INTO Audit(id,old_v,new_v)
-  VALUES(OLD.id,OLD.score,NEW.score);
+  INSERT INTO Audit(id, old_v, new_v)
+  VALUES(OLD.id, OLD.score, NEW.score);
  END IF;
 END//
 DELIMITER ;
 \end{lstlisting}
-\trap{Luôn tính lại category. Audit khi score đổi theo NULL-safe equality, kể cả đổi giữa NULL và một giá trị. Chỉ sửa category hoặc NULL thành NULL thì bỏ audit. Với bảng transactional, audit rollback cùng lệnh gọi.}
-INSERT có NEW, DELETE có OLD, UPDATE có cả hai. OLD chỉ đọc. BEFORE có thể SET NEW, AFTER thì không. DELIMITER thuộc client. Điều kiện dùng IF/CASE, vòng lặp dùng WHILE/REPEAT/LOOP.
+\trap{Luôn tính lại category. Chỉ audit khi score đổi (NULL-safe). Audit rollback cùng lệnh gọi trên bảng transactional.}
+INSERT có NEW, DELETE có OLD, UPDATE có cả hai. OLD chỉ đọc. Chỉ BEFORE được SET NEW. DELIMITER là lệnh client. IF/CASE rẽ nhánh. WHILE/REPEAT/LOOP lặp.
 \end{topicblock}
 
 \begin{topicblock}

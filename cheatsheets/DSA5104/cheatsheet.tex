@@ -500,29 +500,33 @@ SELECT * FROM D WHERE distance<=@radius_km
 ORDER BY distance,id;
 \end{lstlisting}
 \pattern{Trigger: Validate $\to$ Derive $\to$ Audit}
-Score(id PK,score INT NULL,category); Audit(id,old\_v,new\_v). Allowed score: 1--99 or NULL. Derive category (e.g., a safety icon) from score.
+R(id PK,score INT NULL,category) and Audit(id,old\_v,new\_v), with nullable audit scores.
 \begin{lstlisting}
+DROP TRIGGER IF EXISTS tr;
 DELIMITER //
-CREATE TRIGGER tr BEFORE UPDATE ON Score
+CREATE TRIGGER tr BEFORE UPDATE ON R
 FOR EACH ROW BEGIN
- IF NEW.score IS NOT NULL AND
-    NEW.score NOT BETWEEN 1 AND 99 THEN
+ -- 1. Validate
+ IF NEW.score IS NOT NULL
+    AND NEW.score NOT BETWEEN 1 AND 99 THEN
   SIGNAL SQLSTATE '45000'
-  SET MESSAGE_TEXT='Invalid score';
+  SET MESSAGE_TEXT = 'Invalid score';
  END IF;
+ -- 2. Derive
  SET NEW.category = CASE
   WHEN NEW.score IS NULL THEN NULL
-  WHEN NEW.score<50 THEN 'Low'
+  WHEN NEW.score < 50 THEN 'Low'
   ELSE 'High' END;
+ -- 3. Audit
  IF NOT (OLD.score <=> NEW.score) THEN
-  INSERT INTO Audit(id,old_v,new_v)
-  VALUES(OLD.id,OLD.score,NEW.score);
+  INSERT INTO Audit(id, old_v, new_v)
+  VALUES(OLD.id, OLD.score, NEW.score);
  END IF;
 END//
 DELIMITER ;
 \end{lstlisting}
-\trap{Always derive; audit only score changes (NULL-safe). Category-only repair: no audit; NULL/value: audit; NULL/NULL: no audit. With transactional tables, audit rolls back with the caller.}
-INSERT: NEW; DELETE: OLD; UPDATE: both. OLD read-only; BEFORE may SET NEW, AFTER cannot. DELIMITER is client syntax. IF/CASE; loops WHILE/REPEAT/LOOP.
+\trap{Always derive. Audit only score changes, including NULL/value transitions. On transactional tables, audit rolls back with the caller.}
+INSERT has NEW, DELETE has OLD, UPDATE has both. OLD is read-only. Only BEFORE may SET NEW. DELIMITER is client syntax. IF/CASE branch, WHILE/REPEAT/LOOP repeat.
 \end{topicblock}
 
 \begin{topicblock}
