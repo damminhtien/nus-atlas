@@ -14,7 +14,7 @@ beside it.
 
 | Page | Column 1 | Column 2 | Column 3 | Column 4 |
 | --- | --- | --- | --- | --- |
-| 1: Part I | SQL logic, NULL, joins, types/strings/dates, SQL keyword table | Subqueries, anti-joins, division, CTEs, aggregation, ranking | Rank comparison, aggregate ranking, windows, stored programs, relational algebra | Constraints, PHP/Python, MongoDB indexes |
+| 1: Part I | SQL logic and keyword table, NULL, joins, type overview, grouping sets | String/date patterns, subqueries, CTEs, conditional aggregation | Conflict detection, ranking, windows, stored programs | Relational algebra, constraints, PHP/Python, MongoDB indexes |
 | 2: Part II | FDs, keys, BCNF, decomposition tests, XML/DTD | DTD attribute types, XML processing, XSD, XPath, XQuery | XQuery examples, MongoDB schemas, CRUD, aggregation, matching | Array matching and projection, document design, scaling, Spark |
 
 MongoDB index commands and explain statistics are together in column 4 of
@@ -22,7 +22,7 @@ page 1. Topic 25 on page 2 points to that column.
 
 | Page | Body text | Code |
 | --- | --- | --- |
-| 1 | 5.55 pt | 5.05 pt |
+| 1 | 5.4 pt | 5.05 pt |
 | 2 | 5.8 pt | 5.15 pt |
 
 Topic headings use 6.45 pt. Both editions use the fonts' natural proportions

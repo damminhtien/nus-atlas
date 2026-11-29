@@ -51,10 +51,10 @@
   morestring=[b]',
   morestring=[b]"
 }
-\newcommand{\bodyfontsize}{5.55}
-\newcommand{\bodyleading}{5.3}
+\newcommand{\bodyfontsize}{5.40}
+\newcommand{\bodyleading}{4.80}
 \newcommand{\codefontsize}{5.05}
-\newcommand{\codeleading}{5.0}
+\newcommand{\codeleading}{4.60}
 \lstdefinestyle{SQLbase}{
   language=SQLx,
   basicstyle=\sqlfont\fontsize{\codefontsize}{\codeleading}\selectfont\color{sqltext},
@@ -147,7 +147,7 @@
 \begin{document}
 \bodystyle
 % PAGE 1: Part I. SQL/access. MongoDB index commands are in column 4.
-\begin{sheetcolumns}{.254}
+\begin{sheetcolumns}{.261}
 \begin{topicblock}
 \topic{01}{PART I: SQL QUERY LOGIC}
 SQL syntax: MySQL 8.4. Schemas are local to each pattern.
@@ -163,7 +163,7 @@ R/S are input relations; replace expressions/conditions/keys; n is a nonnegative
 \key{RULE: logical order}
 \sql{FROM/JOIN/ON -> WHERE -> GROUP BY -> HAVING}
 \sql{-> WINDOW -> SELECT -> DISTINCT -> ORDER BY -> LIMIT}.
-MySQL SELECT aliases work in ORDER BY/HAVING. WHERE runs before SELECT. Group selected expressions unless aggregated or functionally dependent on grouped keys. See 08/09 for window queries.
+MySQL aliases work in ORDER BY/HAVING, after SELECT; WHERE cannot use them. Selected expressions must be grouped, aggregated or functionally dependent. See 08/09.
 % Source: user-supplied set-operator table; MySQL 8.4 set operations (W16).
 \key{Set operators / duplicates}
 SQL query results are bags. Align column count and compatible types. Without ALL, each result row occurs at most once. With ALL, if a row occurs $m$ times in A and $n$ times in B: UNION gives $m+n$, INTERSECT $\min(m,n)$, EXCEPT $\max(m-n,0)$ copies.
@@ -179,6 +179,57 @@ SQL query results are bags. Align column count and compatible types. Without ALL
 \end{tabular}\par
 \trap{Results above are shown sorted for comparison; only final ORDER BY guarantees row order.}
 Symmetric difference: \sql{(A EXCEPT B) UNION (B EXCEPT A)}.
+\key{Grouping sets}
+CUBE on d dimensions has $2^d$ grouping sets; ROLLUP(a,b,c) gives (a,b,c),(a,b),(a),(). MySQL supports \sql{GROUP BY a,b WITH ROLLUP}, not native CUBE. \sql{GROUPING(a)=1} identifies a generated subtotal NULL, distinct from stored NULL.\par\begingroup
+\fontsize{4.85}{4.95}\selectfont\renewcommand{\arraystretch}{.85}\setlength{\tabcolsep}{.6pt}
+\begin{tabular}{@{}l l c@{}}
+\textbf{Exam keywords} & \textbf{SQL pattern} & \textbf{Topic}\\
+\multicolumn{3}{@{}l}{\bfseries\color{structure}QUANTIFIERS / SET OPERATIONS}\\
+At least one & \sql{EXISTS} & 05\\
+None / Never & \sql{NOT EXISTS} & 05\\
+Every / All & Double \sql{NOT EXISTS} & 05\\
+Only / Exclusively & \sql{NOT EXISTS} violating row & 05\\
+Both A and B & \sql{INTERSECT} & 01\\
+Either A or B & \sql{UNION} & 01\\
+A but not B & \sql{EXCEPT} & 01\\
+Exactly one of A and B & $(A-B)$ \sql{UNION} $(B-A)$ & 01\\
+\multicolumn{3}{@{}l}{\bfseries\color{structure}GROUPING / COUNTING}\\
+For each group & \sql{GROUP BY g} & 01\\
+Distinct combinations & \sql{SELECT DISTINCT a,b} & 01\\
+Number of transactions & \sql{COUNT(*)} & 02\\
+Number of distinct entities & \sql{COUNT(DISTINCT id)} & 02\\
+Exactly K rows & \sql{HAVING COUNT(*) = K} & 07\\
+At least K distinct values & \sql{HAVING COUNT(DISTINCT x)>=K} & 07\\
+Appears more than once & \sql{HAVING COUNT(*) > 1} & 07\\
+Inconsistent known values & \sql{COUNT(DISTINCT x) > 1} & 07\\
+Include zero-count groups & \sql{LEFT JOIN + COUNT(r.id)} & 03\\
+Highest minus lowest & \sql{MAX(x)-MIN(x)} & 02\\
+Count by derived category & \sql{CASE} $\to$ \sql{GROUP BY} & 07\\
+Pivot / Count per category & \shortstack[l]{\sql{SUM(CASE WHEN P THEN 1}\\\sql{ ELSE 0 END)}} & 07\\
+\multicolumn{3}{@{}l}{\bfseries\color{structure}MULTI-STAGE QUERIES}\\
+Above own group average & \sql{AVG(x) OVER(PARTITION BY g)} & 06\\
+Group and overall statistics & Separate aggregates + JOIN & 06\\
+Multiple one-to-many facts & Pre-aggregate $\to$ JOIN & 03\\
+Best aggregate per group & Aggregate $\to$ Rank $\to$ Filter & 08\\
+Mismatch with reference & JOIN + inequality & 03\\
+\multicolumn{3}{@{}l}{\bfseries\color{structure}RANKING / WINDOW FUNCTIONS}\\
+Highest including ties & \sql{RANK() = 1} & 08\\
+K-th highest distinct & \sql{DENSE_RANK() = K} & 08\\
+Top K distinct values & \sql{DENSE_RANK() <= K} & 08\\
+At most K rows per group & \sql{ROW_NUMBER() <= K} & 08\\
+Rank within each group & \sql{PARTITION BY g} & 08\\
+Rank across all groups & No \sql{PARTITION BY} & 08\\
+Compare consecutive rows & \sql{LAG()} / \sql{LEAD()} & 09\\
+Running total & \sql{UNBOUNDED PRECEDING} & 09\\
+Trailing K rows & \shortstack[l]{$(K-1)$ \sql{PRECEDING}\\$\to$ \sql{CURRENT ROW}} & 09\\
+\multicolumn{3}{@{}l}{\bfseries\color{structure}CALCULATION / STORED PROGRAMS}\\
+Percentage growth & \sql{100.0*(new-old)/NULLIF(old,0)} & 10\\
+Numeric text & \sql{CAST} before aggregation & 04\\
+Actually changed & \sql{NOT (OLD.x <=> NEW.x)} & 10\\
+Modify new row & \sql{BEFORE} + \sql{SET NEW.x} & 10\\
+Reject invalid update & \sql{SIGNAL SQLSTATE '45000'} & 10\\
+Lookup into local variables & \sql{SELECT ... INTO ...} & 10
+\end{tabular}\endgroup\par
 \end{topicblock}
 
 \begin{topicblock}
@@ -186,7 +237,7 @@ Symmetric difference: \sql{(A EXCEPT B) UNION (B EXCEPT A)}.
 SQL uses three-valued logic: $\boxed{\{\mathrm{TRUE},\mathrm{FALSE},\mathrm{UNKNOWN}\}}$ (T/F/U). Ordinary scalar comparisons with NULL give U; test missing values with \sql{IS NULL}.
 % Source: user-supplied NULL comparison table; MySQL comparisons/NULL (W17).
 \key{NULL comparison results}
-\par\begin{tabular}{@{}ll@{}}
+\par\noindent\begin{tabular}[t]{@{}ll@{}}
 \textbf{Expression} & \textbf{Result}\\
 \sql{NULL = NULL} & UNKNOWN\\
 \sql{NULL <> NULL} & UNKNOWN\\
@@ -194,13 +245,13 @@ SQL uses three-valued logic: $\boxed{\{\mathrm{TRUE},\mathrm{FALSE},\mathrm{UNKN
 \sql{NULL IS NULL} & TRUE\\
 \sql{NULL <=> NULL} & TRUE\\
 \sql{5 <=> NULL} & FALSE
-\end{tabular}\par
-MySQL \sql{a <=> b} is NULL-safe equality. \sql{COALESCE(x,0)} replaces NULL; \sql{NULLIF(x,0)} returns NULL if zero. Arithmetic propagates NULL.
-\par{\centering\begin{tabular}{@{}ll|ll@{}}
+\end{tabular}\quad\begin{tabular}[t]{@{}ll|ll@{}}
 $T\land U$ & $U$ & $F\land U$ & $F$\\
 $T\lor U$ & $T$ & $F\lor U$ & $U$\\
 $\neg U$ & $U$ & &
-\end{tabular}\par}
+\end{tabular}\par
+MySQL \sql{<=>} compares NULLs safely. \sql{COALESCE(x,0)} supplies 0; \sql{NULLIF(x,0)} returns NULL for zero. NULL propagates through arithmetic.
+
 \key{RULE: truth values by SQL context}
 \par\begingroup\setlength{\tabcolsep}{1.6pt}
 \begin{tabular}{@{}lccc@{}}
@@ -216,7 +267,7 @@ See 05 for NULLs in subquery predicates.
 
 \begin{topicblock}
 \topic{03}{JOINS / MULTIPLICATION}
-INNER: matched pairs. LEFT: all left rows plus NULLs for missing right. RIGHT: symmetric. CROSS: every pair. MySQL has no native FULL OUTER JOIN; combine LEFT with unmatched-right rows using UNION ALL. ON matches rows before outer preservation; a right-side WHERE filter may remove unmatched rows.
+INNER: matched pairs. LEFT: all left rows plus NULLs for missing right. RIGHT: symmetric. CROSS: every pair. MySQL FULL OUTER JOIN: LEFT plus unmatched right via UNION ALL. ON matches before NULL extension; WHERE on right may remove unmatched rows.
 \ex{R keys [1,2], S keys [2,3]: INNER [2]; LEFT [(1,NULL),(2,2)]; FULL adds (NULL,3). A key appearing twice on both sides produces 4 matched rows.}
 \key{Keep parents with zero matches}
 Count a right key S.id declared NOT NULL. An unmatched LEFT JOIN row gives COUNT(*)=1 and COUNT(S.id)=0.
@@ -237,12 +288,22 @@ LEFT JOIN SchoolAgg s ON s.area=c.area
 LEFT JOIN CrimeAgg k ON k.area=c.area;
 \end{lstlisting}
 \ex{2 schools and 3 crimes: raw join has 6 rows, inflating each count to 6; independent aggregates return 2 and 3. Retain NULL average for communities without known scores.}
+\key{Mismatch with reference}
+\sql{FROM R JOIN Ref ON R.id=Ref.id WHERE R.x<>Ref.x}. To include NULL/value mismatches, use \sql{WHERE NOT (R.x <=> Ref.x)}.
 \end{topicblock}
 
 \begin{topicblock}
 \topic{04}{TYPES / STRINGS / DATES}
 \sql{INT/BIGINT}: integers; \sql{DECIMAL(p,s)} exact decimal; FLOAT/DOUBLE approximate; CHAR fixed, VARCHAR variable; TEXT/BLOB text/binary. DATE date, TIME time/duration, DATETIME date-time, TIMESTAMP session-time-zone conversion. JSON structured data. Boolean commonly TINYINT(1).
-\key{String operations}
+\end{topicblock}
+
+
+
+
+
+\nextcol{.235}
+\begin{topicblock}
+\key{String operations (04)}
 \sql{LIKE} \texttt{'\%abc\_'}: \% any length, \_ one character. Case sensitivity follows collation. \sql{CONCAT(a,b)} concatenates. \sql{||} is normally OR. \sql{SUBSTRING(s,1,3)} starts at 1 (position 0 gives empty). \sql{CHAR_LENGTH} counts characters. \sql{LENGTH} counts bytes.
 \pattern{Expression / predicate fragments}
 \begin{lstlisting}
@@ -258,43 +319,24 @@ DATE_FORMAT(dt,'%Y-%m'); EXTRACT(YEAR FROM dt)
 \pattern{Parse a known text format (fragments)}
 \begin{lstlisting}
 -- Tue Dec 16 2014 12:30:00 GMT-0800 (PST)
--- Match the sample month and year (December 2014).
 WHERE SUBSTRING(selling_date,5,3)='Dec'
   AND SUBSTRING(selling_date,12,4)='2014'
--- Parse the local date/time. Ignore the zone suffix.
+-- Local time only (ignore the zone suffix).
 STR_TO_DATE(LEFT(selling_date,24),
             '%a %b %d %Y %H:%i:%s')
--- Sample above parses to 2014-12-16 12:30:00 (local).
+-- Result: 2014-12-16 12:30:00
 \end{lstlisting}
 \cond{UNSIGNED cast assumes valid nonnegative integer text. Match the STR\_TO\_DATE pattern to the input, including separators.}
 \trap{String order: \sql{'100' < '20'}; numeric order: $20<100$. For DATETIME use a half-open month interval; BETWEEN dates can omit most of the final day.}
 \end{topicblock}
 
-% User-supplied keywords, plus category counts and ranking grouped totals.
-\par\begin{tabular}{@{}llc@{}}
-\textbf{Exam keywords} & \textbf{SQL pattern} & \textbf{Topic}\\
-At least one & \sql{EXISTS} & 05\\
-None / Never & \sql{NOT EXISTS} & 05\\
-Every / All & Double \sql{NOT EXISTS} & 05\\
-Exactly K matches & \sql{HAVING COUNT(...) = K} & 05\\
-Second distinct highest & \sql{DENSE_RANK() = 2} & 08\\
-Highest including ties & \sql{RANK() = 1} & 08\\
-At most K rows per group & \sql{ROW_NUMBER() <= K} & 08\\
-Above own group average & CTE / correlated subquery & 06\\
-Include zero-count groups & \sql{LEFT JOIN + COUNT(r.id)} & 03\\
-Inconsistent known values & \sql{COUNT(DISTINCT x) > 1} & 07\\
-Compare consecutive rows & \sql{LAG()} / \sql{LEAD()} & 09\\
-Count by derived category & \sql{CASE}, then \sql{GROUP BY} & 07\\
-Best aggregate per group & Aggregate, rank, filter & 08
-\end{tabular}\par
 
-\nextcol{.239}
 \begin{topicblock}
 \topic{05}{SUBQUERIES / DIVISION}
 Scalar subqueries return one column. Zero rows gives NULL, multiple rows error. Correlated subqueries read an outer row.
 % Source: user-supplied predicate table and empty quantifiers; MySQL subqueries (W18).
 \key{Subquery predicates}
-S is the subquery result. EXISTS tests for any row, even an all-NULL row. ANY/ALL compare x with the single column y. ANY uses OR across comparisons, ALL uses AND (see 02). IN is \sql{= ANY}.
+S is a subquery. EXISTS counts even an all-NULL row. Compare x to column y: ANY uses OR, ALL uses AND. IN is \sql{= ANY}.
 \par\begingroup\setlength{\tabcolsep}{1.6pt}
 \begin{tabular}{@{}llccc@{}}
 \textbf{Predicate} & \textbf{TRUE when} & \textbf{Empty} & \sql{3,NULL} & \sql{8,NULL}\\
@@ -315,11 +357,10 @@ $(\forall y:P(y))\iff\neg(\exists y:\neg P(y))$.}
 \pattern{For every: double NOT EXISTS}
 A(id PK), Required(bid), R(aid,bid). IDs are non-NULL. R.aid references A.id. Quantify over Required.
 \begin{lstlisting}
-SELECT a.id FROM A a
-WHERE NOT EXISTS (SELECT 1 FROM Required q
- WHERE NOT EXISTS (
-  SELECT 1 FROM R r WHERE r.aid=a.id AND r.bid=q.bid
- ));
+SELECT a.id FROM A a WHERE NOT EXISTS (
+ SELECT 1 FROM Required q WHERE NOT EXISTS (
+  SELECT 1 FROM R r
+  WHERE r.aid=a.id AND r.bid=q.bid));
 \end{lstlisting}
 \cond{For other nullable predicates P, \sql{WHERE NOT P} finds rows where P is FALSE. Use \sql{WHERE P IS NOT TRUE} if UNKNOWN must also count as a violation.}
 \ex{A=[a1,a2], Required=[b1,b2]; R={(a1,b1),(a1,b2),(a2,b1)}: returns a1. If Required is empty, both A rows qualify (vacuous truth).}
@@ -349,8 +390,13 @@ WHERE r.x > G.m;
 WITH T AS (SELECT R.*, AVG(x) OVER (PARTITION BY g)
  AS m FROM R) SELECT * FROM T WHERE x > m;
 \end{lstlisting}
-\key{Global average from subgroup averages}
-$\bar{x}=\frac{\sum_i n_i\bar{x}_i}{\sum_i n_i}$, where $n_i$ counts non-NULL inputs to subgroup mean $\bar{x}_i$. Drop zero-count groups; if all counts are 0, the mean is undefined/NULL. AVG(group means) weights groups equally.
+\key{Group and overall statistics}
+\begin{lstlisting}
+WITH G AS (SELECT g,AVG(x) m FROM R GROUP BY g)
+SELECT G.*,T.overall FROM G CROSS JOIN
+ (SELECT AVG(x) overall FROM R) T;
+\end{lstlisting}
+\key{Global average from subgroup averages} $\bar{x}=\frac{\sum_i n_i\bar{x}_i}{\sum_i n_i}$; $n_i$ counts non-NULL x. Omit $n_i=0$ groups; all zero gives NULL. AVG(group means) weights groups equally.
 \ex{[10,20] gives mean 15, n=2. [90] gives mean 90, n=1. Global=(2*15+1*90)/3=40. Equal group weights give 52.5.}
 \key{Recursive graph closure (MySQL 8+)}
 \begin{lstlisting}
@@ -376,9 +422,9 @@ SELECT CASE WHEN price<10000 THEN 'Budget'
  COUNT(*) AS number_of_sales FROM Sales
 GROUP BY car_category ORDER BY car_category;
 \end{lstlisting}
-\trap{CASE uses the first matching branch; without ELSE, unmatched rows give NULL. Boundaries: 9999=Budget, 10000=Common, 40000=Luxury, 60000=Super. For nullable prices add an explicit NULL branch.}
+\trap{CASE takes the first branch; missing ELSE gives NULL. Prices 9999/10000/40000/60000 map to Budget/Common/Luxury/Super. Add a branch for NULL price.}
 \pattern{Conditional count / sum / mean}
-Crime(location,type,amount); amount is numeric/NULL. P is a Boolean row predicate, e.g. \sql{type='THEFT'}; substitute it in the template.
+Crime(location,type,amount), numeric or NULL amount. P is a row predicate such as \sql{type='THEFT'}.
 \begin{lstlisting}
 SELECT location,
  SUM(CASE WHEN type='THEFT' THEN 1 ELSE 0 END) AS theft,
@@ -390,37 +436,35 @@ SELECT location,
 FROM Crime GROUP BY location;
 \end{lstlisting}
 \trap{Omit ELSE 0 in AVG/MIN/MAX to ignore nonmatches. COUNT(CASE ... ELSE 0 END) counts nonmatches too. Use COALESCE on SUM if zero is required for all-NULL or empty input (02).}
-\ex{Two rows (P,amount)=(true,100),(false,50): AVG(CASE WHEN P THEN amount END)=100; adding ELSE 0 gives (100+0)/2=50. Conditional COUNT without ELSE=1; with ELSE 0=2.}
-\key{Conflict detection}
+\ex{P true for 100, false for 50: AVG without ELSE=100, with ELSE 0=50. COUNT without ELSE=1, with ELSE 0=2.}
+\end{topicblock}
+
+\nextcol{.236}
+\begin{topicblock}
+\key{Conflict detection (07)}
 \begin{lstlisting}
+-- Bind ? to K. Use > 1 to find repeats.
+SELECT g FROM R GROUP BY g HAVING COUNT(*) = ?;
 SELECT VIN FROM Cars GROUP BY VIN
 HAVING COUNT(DISTINCT make)>1
  OR COUNT(DISTINCT model)>1;
 \end{lstlisting}
 For make: Ford/Toyota gives 2 distinct known values (conflict). Ford/NULL and Ford/Ford give 1, NULL/NULL gives 0 (02).
-\key{Grouping sets}
-CUBE on d dimensions has $2^d$ grouping sets; ROLLUP(a,b,c) gives (a,b,c),(a,b),(a),(). MySQL supports \sql{GROUP BY a,b WITH ROLLUP}, not native CUBE. \sql{GROUPING(a)=1} identifies a generated subtotal NULL, distinct from stored NULL.
 \end{topicblock}
 
 \begin{topicblock}
 \topic{08}{RANKING / TOP K}
-Window functions keep detail rows. PARTITION BY sets groups, window ORDER BY sets sequence and peers. Filter computed ranks in an outer query/CTE. Final ORDER BY sorts the returned rows.
+Windows keep rows. PARTITION BY sets groups (omit for global rank). Window ORDER BY sets peers. Filter rank outside the CTE, sort output with final ORDER BY.
 \pattern{Rank, then filter} Employee(id PK,dept,score); score numeric/NULL, K a positive integer.
 \begin{lstlisting}
-WITH Ranked AS (
- SELECT e.*, DENSE_RANK() OVER (
+WITH Ranked AS (SELECT e.*, DENSE_RANK() OVER (
   PARTITION BY dept ORDER BY score DESC) AS r
  FROM Employee e WHERE score IS NOT NULL
 ) SELECT * FROM Ranked WHERE r=2
 ORDER BY dept, score DESC, id;
 \end{lstlisting}
-\sql{r=1}: all highest ties; \sql{r=2}: second distinct score; \sql{r<=K}: top K distinct score levels. ROW\_NUMBER<=K: at most K rows per group; add unique id as window tie-breaker for determinism.
-\end{topicblock}
-
-
-\nextcol{.235}
-\begin{topicblock}
-\key{Rank comparison (08 continued)}
+Dense rank: \sql{r=1} all highest ties, \sql{r=2} second distinct, \sql{r<=K} top K levels. For K rows use ROW\_NUMBER with unique id as tie-breaker.
+\key{Rank comparison}
 \par{\centering\begin{tabular}{@{}lrrr@{}}
 score DESC & ROW\_NUMBER & RANK & DENSE\_RANK\\
 90 & 1 & 1 & 1\\90 & 2 & 1 & 1\\80 & 3 & 3 & 2\\70 & 4 & 4 & 3
@@ -430,21 +474,19 @@ score DESC & ROW\_NUMBER & RANK & DENSE\_RANK\\
 \pattern{Aggregate, rank, filter}
 Sales(state,make): one row per sale.
 \begin{lstlisting}
-WITH G AS (
- SELECT state,make,COUNT(*) AS n FROM Sales
- GROUP BY state,make
-), Ranked AS (
- SELECT G.*,DENSE_RANK() OVER (
+WITH G AS (SELECT state,make,COUNT(*) AS n
+ FROM Sales GROUP BY state,make
+), Ranked AS (SELECT G.*,DENSE_RANK() OVER (
   PARTITION BY state ORDER BY n DESC) AS rk FROM G
 ) SELECT state,make,n FROM Ranked WHERE rk=1
 ORDER BY state,n DESC,make;
 \end{lstlisting}
 Aggregate $\to$ window rank $\to$ outer filter $\to$ final ORDER BY/LIMIT.
 \ex{CA counts Ford=2,Toyota=2,Honda=1: both Ford/Toyota rank 1. Rank grouped counts, not individual sales.}
-Same-block shorthand inside a grouped SELECT:
+In the grouped SELECT:
 \begin{lstlisting}
-DENSE_RANK() OVER (
- PARTITION BY state ORDER BY COUNT(*) DESC)
+DENSE_RANK() OVER (PARTITION BY state
+ ORDER BY COUNT(*) DESC)
 \end{lstlisting}
 % Source: Project 1 Q13 / Project 2 Q7; retain the transferable population rule.
 \cond{Compute eligibility on its specified population before filtering subgroups; then rank eligible grouped metrics.}
@@ -482,7 +524,7 @@ Sort displayed value & Round $\to$ Sort
 \sql{100.0*(new-old)/NULLIF(old,0)}: percentage change of numeric new/old; old=0 gives NULL (undefined). Use the specified denominator/population.
 \ex{12.341 and 12.344 both round to 12.34 at 2 d.p. Raw DESC dense ranks are [2,1]; ranking rounded values gives [1,1].}
 \pattern{Procedure with lookup and filter}
-R(id PK,x), S(y): x/y numeric. CALL invokes a procedure (IN/OUT parameters); a function returns a scalar. DECLARE variables/cursors/handlers before statements.
+R(id PK,x), S(y) with numeric x/y. CALL invokes a procedure (IN/OUT). A function returns a scalar. DECLARE variables, cursors and handlers first.
 \begin{lstlisting}
 DELIMITER //
 CREATE PROCEDURE p(IN arg INT) BEGIN
@@ -493,21 +535,21 @@ END//
 DELIMITER ;
 CALL p(@target_id);
 \end{lstlisting}
-\cond{R.id=@target\_id must exist and be unique. SELECT INTO: one value per variable; zero rows warns/leaves values unchanged, multiple rows errors. NOT FOUND handles no-row/cursor exhaustion.}
+\cond{SELECT INTO expects one row, one value per variable. Zero rows: warning, variables unchanged. Multiple rows: error. NOT FOUND handles missing rows and exhausted cursors.}
 \pattern{Haversine distance filter}
 \begin{lstlisting}
 -- Point(id PK,lat,lon): degrees, lat [-90,90],
--- lon [-180,180]. Set @lat0/@lon0 in these ranges.
--- Set @radius_km >= 0. The distance is in km.
+-- lon [-180,180]. Set @lat0/@lon0 in range.
+-- Set @radius_km>=0. Distance is in km.
 WITH D AS (
  SELECT p.*,2*6371*ASIN(SQRT(LEAST(1,
   POW(SIN(RADIANS(@lat0-lat)/2),2)
   +COS(RADIANS(@lat0))*COS(RADIANS(lat))
   *POW(SIN(RADIANS(@lon0-lon)/2),2)
  ))) AS distance
- FROM Point p WHERE lat IS NOT NULL AND lon IS NOT NULL
-)
-SELECT * FROM D WHERE distance<=@radius_km
+ FROM Point p
+ WHERE lat IS NOT NULL AND lon IS NOT NULL
+) SELECT * FROM D WHERE distance<=@radius_km
 ORDER BY distance,id;
 \end{lstlisting}
 \pattern{Trigger: Validate $\to$ Derive $\to$ Audit}
@@ -537,13 +579,14 @@ END//
 DELIMITER ;
 \end{lstlisting}
 \trap{Always derive. Audit only score changes, including NULL/value transitions. On transactional tables, audit rolls back with the caller.}
-INSERT has NEW, DELETE has OLD, UPDATE has both. OLD is read-only. Only BEFORE may SET NEW. DELIMITER is client syntax. IF/CASE branch, WHILE/REPEAT/LOOP repeat.
+INSERT: NEW; DELETE: OLD; UPDATE: both. OLD read-only; BEFORE may SET NEW. DELIMITER is client syntax. IF/CASE branch, WHILE/REPEAT/LOOP repeat.
 \end{topicblock}
 
+\nextcol{.268}
 \begin{topicblock}
 \topic{11}{RELATIONAL ALGEBRA}
-R/S=relations; $P,\theta$=row/join predicates; A=attribute list; X/Y=disjoint attribute sets below.
-Set semantics: relations contain distinct tuples. $\sigma_P(R)$ selects rows; $\pi_A(R)$ projects attributes and removes duplicates; $\rho$ renames; $\leftarrow$ assigns. $R\bowtie_\theta S=\sigma_\theta(R\times S)$; natural join matches every same-named attribute. $\cup,\cap,-$ require compatible arity/domains.
+R/S are relations; $P,\theta$ predicates; A an attribute list; X/Y disjoint attributes.
+Set semantics: distinct tuples. $\sigma$ filters; $\pi$ projects and deduplicates; $\rho$ renames; $\leftarrow$ assigns. $R\bowtie_\theta S=\sigma_\theta(R\times S)$; natural join matches shared names. $\cup,\cap,-$ require compatible schemas.
 $|R\times S|=|R||S|$; $|\sigma_P(R)|\leq|R|$; $|\pi_A(R)|\leq|R|$; $|R\bowtie S|\leq|R||S|$.
 \key{Division}
 $R(X,Y)\div S(Y)$ returns X values paired with every Y in S (SQL pattern in 05):
@@ -551,10 +594,8 @@ $\pi_X(R)-\pi_X((\pi_X(R)\times S)-R)$.
 \ex{R={(a,1),(a,2),(b,1)}, S={1,2}: result {a}. S empty gives $\pi_X(R)$; a SQL double-NOT-EXISTS over A can include A rows outside $\pi_X(R)$.}
 \end{topicblock}
 
-\nextcol{.272}
 \begin{topicblock}
 \topic{12}{DDL / CONSTRAINTS / VIEWS}
-\pattern{DDL and privilege statements}
 \begin{lstlisting}
 CREATE TABLE Parent(id INT PRIMARY KEY) ENGINE=InnoDB;
 CREATE TABLE Child(id INT PRIMARY KEY, parent_id INT,
@@ -591,7 +632,6 @@ GRANT analyst TO 'u'@'localhost';
 REVOKE SELECT ON db.Employee FROM analyst;
 \end{lstlisting}
 % Source: user-supplied ordinary/materialized view comparison; W20.
-\key{Views: ordinary vs materialized}
 \par\begingroup\setlength{\tabcolsep}{1.4pt}
 \begin{tabular}{@{}ll@{}}
 \textbf{Ordinary view} & \textbf{Materialized view}\\
@@ -616,36 +656,35 @@ Durability & Committed data persists per DBMS guarantees
 \begin{lstlisting}
 INSERT INTO Child(id,score) VALUES(1,75),(2,90);
 START TRANSACTION; UPDATE Child SET score=80 WHERE id=1;
-COMMIT; -- choose ROLLBACK instead to abort
+COMMIT;
 DELETE FROM Child WHERE id=2;
 ALTER TABLE Child ADD COLUMN note VARCHAR(50);
 \end{lstlisting}
 \trap{UPDATE/DELETE without WHERE affects every row. Autocommit is normally on. Use InnoDB for transactional writes (trigger behavior in 10).}
 \key{DBMS / storage / indexes}
-Schema: structure; instance: current rows; domain: allowed atomic values. Levels: physical (storage), logical (relations), view (user perspectives). Physical data independence: change storage without changing logical schema/apps. DBMS handles integrity, concurrency, recovery, authorization/access.
-Query processor: parse/optimize/execute; storage manager: files/buffers/transactions; catalog: metadata/statistics. B+ tree indexes: equality/range/order; hash: equality. Indexes speed reads at storage/write cost.
+Schema=structure, instance=current rows, domain=valid values. Levels: physical/logical/view. Physical independence changes storage under stable logical schema. DBMS handles integrity, concurrency, recovery, access.
+Query processor parses, optimizes and executes. Storage manager handles files, buffers and transactions. Catalog stores metadata/statistics. B+ tree supports equality/range/order, hash supports equality. Indexes cost space and writes.
 \begin{lstlisting}
--- Employee has dept/email; db is the database name.
 CREATE INDEX idx_dept ON Employee(dept);
 CREATE UNIQUE INDEX idx_email ON Employee(email);
 \end{lstlisting}
 \trap{A regular index allows duplicates. A UNIQUE index enforces uniqueness.}
 \key{ER mapping}
-Entity has attributes/key; relationship has cardinality (1:1,1:N,M:N) and participation (total/partial). Map 1:N with FK on N side; M:N with a bridge carrying both FKs; weak entity key includes owner key + partial key. Composite attributes split; multivalued attributes need a child relation.
+Entity: attributes/key. Relationship: cardinality (1:1,1:N,M:N), participation (total/partial). 1:N puts FK on N; M:N uses a bridge with two FKs. Weak key = owner key + partial key. Split composite attributes; use a child table for multivalued attributes.
 \end{topicblock}
 
 \begin{topicblock}
 \topic{13}{PHP / PYTHON DB ACCESS}
 Schema: Student(id PK,name,mark). Connection settings and the target student ID are supplied by the caller.
 \key{HTTP / HTML / PHP}
-GET parameters are in URL; POST form values are in request body (neither provides encryption; HTTPS does). HTML form action chooses endpoint, method chooses request. Use \sql{$_GET['id']} / \sql{$_POST['id']}; validate input, bind SQL parameters, HTML-escape output.
+GET uses the URL, POST the request body. HTTPS encrypts transport. Form action = endpoint, method = request type. Read \sql{$_GET['id']} or \sql{$_POST['id']}. Validate, bind parameters, HTML-escape output.
 \begin{lstlisting}[style=Plaincode,language=XML]
 <form action="page.php" method="post">
  <input name="id"/><button type="submit">Go</button> </form>
 \end{lstlisting}
 PHP \sql{.} concatenates strings; \sql{key => value} defines associative entries. MYSQLI\_ASSOC uses result column names as array keys.
 \begin{lstlisting}[style=PHPcode,language=PHPx]
-// $db: existing mysqli connection; $id: validated input
+// $db: mysqli connection; $id: validated
 $sql = 'SELECT name FROM Student WHERE id=?';
 $st = $db->prepare($sql);
 $st->bind_param('i', $id); $st->execute();
@@ -655,20 +694,20 @@ foreach ($rows as $r) {
 }
 $st->close();
 \end{lstlisting}
-\trap{mysqli\_query returns mysqli\_result for SELECT/SHOW/DESCRIBE/EXPLAIN even with zero rows, and true for other successful statements. Failure returns false or throws mysqli\_sql\_exception under strict reporting. Fetch only from a result object.}
-Connect $\to$ prepare/bind $\to$ execute $\to$ fetch $\to$ render $\to$ close. Commit transactional writes (12).
+\trap{mysqli\_query returns a result for successful SELECT/SHOW/DESCRIBE/EXPLAIN (even zero rows), true for other success, and false or an exception on failure. Fetch only result objects.}
+Commit transactional writes (12).
 \key{Python DB-API / PyMySQL}
-Connection holds session/transactions; cursor executes/fetches. db\_config is the connection-options mapping; sid is the integer target ID. Bind values, not string interpolation.
+Connection manages the session/transaction, cursor executes/fetches. Bind integer sid. db\_config holds connection options.
 \begin{lstlisting}[style=Plaincode,language=Python]
 import pymysql
 with pymysql.connect(**db_config) as conn:
     with conn.cursor() as cur:
-        sql = 'SELECT name FROM Student WHERE id=%s'
-        cur.execute(sql, (sid,))
+        cur.execute('SELECT name FROM Student WHERE id=%s',
+                    (sid,))
         rows = cur.fetchall()
-        sql = 'UPDATE Student SET mark=%s WHERE id=%s'
-        cur.execute(sql, (80, sid))
-    conn.commit()  # explicit commit for writes
+        cur.execute('UPDATE Student SET mark=%s WHERE id=%s',
+                    (80, sid))
+    conn.commit()
 \end{lstlisting}
 \key{SQLAlchemy / pandas}
 The SQLite file below already contains Student; 'copy' is the destination table.
@@ -679,14 +718,15 @@ engine = create_engine('sqlite:///study.db')
 df = pd.read_sql_query('SELECT * FROM Student', engine)
 df.to_sql('copy', engine, if_exists='replace', index=False)
 \end{lstlisting}
-\cond{Parameter placeholder syntax is driver-specific (\%s in PyMySQL, ? in sqlite3). A one-value Python tuple needs the comma: (sid,). Close connections/cursors or use their context managers.}
+\cond{Driver placeholders vary (\%s in PyMySQL, ? in sqlite3). One-item Python tuple: (sid,). Close cursors/connections or use context managers.}
 \end{topicblock}
 
 \begin{topicblock}
 \topic{}{MONGODB INDEXES / EXPLAIN}
 \begin{lstlisting}[style=Plaincode]
 db.tours.createIndex({usertype:1,tripduration:-1});
-db.tours.createIndex({tripCode:1},{unique:true,sparse:true});
+db.tours.createIndex({tripCode:1},
+ {unique:true,sparse:true});
 db.tours.createIndex({"stops.name":1}); // multikey
 db.tours.createIndex({note:"text"});
 db.tours.find({$text:{$search:"campus"}});
@@ -703,7 +743,7 @@ db.tours.dropIndex("usertype_1_tripduration_-1");
 \sql{totalKeysExamined} & index entries examined\\
 \sql{totalDocsExamined} & documents examined
 \end{tabular}\par
-Single-field, compound, unique, multikey (array), text. Sample prefix \sql{usertype} or both fields. Duration alone lacks prefix access. Default \sql{_id} is unique. Sparse unique checks present \sql{tripCode} on create/write. Hint before drop. Text search uses the \sql{note} index.
+Indexes: single, compound, unique, multikey, text. Compound prefix: usertype, not duration alone. \_id unique; sparse unique checks present tripCode. Hint before drop; note for text search.
 \end{topicblock}
 \end{sheetcolumns}
 
