@@ -271,21 +271,21 @@ STR_TO_DATE(LEFT(selling_date,24),
 \end{topicblock}
 
 % User-supplied keywords, plus category counts and ranking grouped totals.
-\par\begin{tabular}{@{}ll@{}}
-\textbf{Exam keywords} & \textbf{SQL pattern}\\
-At least one & \sql{EXISTS}\\
-None / Never & \sql{NOT EXISTS}\\
-Every / All & Double \sql{NOT EXISTS}\\
-Exactly K matches & \sql{HAVING COUNT(...) = K}\\
-Second distinct highest & \sql{DENSE_RANK() = 2}\\
-Highest including ties & \sql{RANK() = 1}\\
-At most K rows per group & \sql{ROW_NUMBER() <= K}\\
-Above own group average & CTE / correlated subquery\\
-Include zero-count groups & \sql{LEFT JOIN + COUNT(r.id)}\\
-Inconsistent known values & \sql{COUNT(DISTINCT x) > 1}\\
-Compare consecutive rows & \sql{LAG()} / \sql{LEAD()}\\
-Count by derived category & \sql{CASE}, then \sql{GROUP BY}\\
-Best aggregate per group & Aggregate, rank, filter
+\par\begin{tabular}{@{}llc@{}}
+\textbf{Exam keywords} & \textbf{SQL pattern} & \textbf{Topic}\\
+At least one & \sql{EXISTS} & 05\\
+None / Never & \sql{NOT EXISTS} & 05\\
+Every / All & Double \sql{NOT EXISTS} & 05\\
+Exactly K matches & \sql{HAVING COUNT(...) = K} & 05\\
+Second distinct highest & \sql{DENSE_RANK() = 2} & 08\\
+Highest including ties & \sql{RANK() = 1} & 08\\
+At most K rows per group & \sql{ROW_NUMBER() <= K} & 08\\
+Above own group average & CTE / correlated subquery & 06\\
+Include zero-count groups & \sql{LEFT JOIN + COUNT(r.id)} & 03\\
+Inconsistent known values & \sql{COUNT(DISTINCT x) > 1} & 07\\
+Compare consecutive rows & \sql{LAG()} / \sql{LEAD()} & 09\\
+Count by derived category & \sql{CASE}, then \sql{GROUP BY} & 07\\
+Best aggregate per group & Aggregate, rank, filter & 08
 \end{tabular}\par
 
 \nextcol{.239}
